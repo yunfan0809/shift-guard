@@ -1,0 +1,73 @@
+# Shift Guard ｜ 排班審核台
+
+[線上操作](https://yunfan0809.github.io/shift-guard/) · [OpenAPI 契約](openapi.json) · [CI 與部署紀錄](https://github.com/yunfan0809/shift-guard/actions)
+
+**Vue 3 · TypeScript · ASP.NET Core 10 · C# · Microsoft Agent Framework · PostgreSQL 17**
+
+模型能回傳有效 JSON，仍可能把一位請假的員工排進兩班。這套審核台逐輪保留原始輸出和失敗原因，只有通過所有檢查才提供可採用的班表。
+
+1. 按「執行驗證」。第一輪違反請假與工時規則，第二輪是破損 JSON，第三輪提供合規班表。展開各輪即可查看原文。
+2. 改為重送相同內容，保留衝突案例，三次失敗後結果為空，畫面提示人工覆核。
+3. 載入合規案例再驗證，第一輪即停止。按「回看」比較三筆結果。
+
+## 兩種執行方式
+
+公開展示由 [TypeScript 模擬器](web/src/model.ts) 在瀏覽器計算，重新整理會清空。Docker 版使用相同的 [Vue 介面](web/src/App.vue)，透過 HTTP 連到獨立 API，資料存於本機 Docker volume。兩種版本均使用虛構範例。
+
+需要 Docker Compose v2 與可連線下載映像檔的環境。進入專案根目錄執行下列指令，開啟 [本機介面](http://127.0.0.1:8812/)。
+
+```sh
+git clone https://github.com/yunfan0809/shift-guard.git
+cd shift-guard
+docker compose up --build --wait --wait-timeout 210
+```
+
+```mermaid
+flowchart LR
+  Vue --> Nginx -->|/api| API
+  API --> PostgreSQL
+  API -. optional .-> OpenAI
+```
+
+Nginx 只綁定本機 8812，將 /api 轉送到 api:8080。先 POST /api/session 取得 token，再帶 Authorization: Bearer <token> 及 Accept: application/json。隨機 UUID 僅作示範工作階段識別。重設會建立新工作階段，原有資料仍保留在資料庫。示範帳號及預設密碼只適用本機，請勿對外發布 Compose 服務。
+
+## 驗證管線
+
+[Roster.cs](api/Roster.cs) 將產生器以委派注入 Review。每輪先解析 JSON 並拒絕未知欄位，再檢查 4 筆資料、員工白名單、日期班別組合、同日分配、請假及晚班後接早班。第 1、2 天各有 AM、PM，員工為 Aya、Bo、Kai，Bo 在第 2 天 AM 請假。錯誤陣列會傳給下一輪，最多三輪。失敗時 schedule 為 null，前端僅提示覆核，沒有自動發布或人工簽核流程。
+
+| API | 契約 |
+|---|---|
+| GET /api/config | 回傳 live 是否可選，不回傳金鑰 |
+| POST /api/reviews | 回傳 id 和 result，內含 schedule、trace。欄位錯誤 400，模型失敗 502，缺金鑰 503 |
+| GET /api/reviews | 依建立時間倒序列出工作階段最近 10 筆結果 |
+
+```json
+{"mode":"repair","raw":"[]"}
+```
+
+repair 先驗證 raw，失敗後依序重播破損 JSON 與固定合規範例。repeat 重送原文，raw 最多 4096 字元。live 只傳固定規格與驗證回饋，不傳使用者編輯的草稿。回應 trace 中的每一步有 number、raw 和 errors。
+
+[API](api/Program.cs) 透過 Npgsql 以參數化 SQL 寫入 PostgreSQL。reviews 以 UUID 作主鍵，記錄 owner、created、mode、result JSONB；owner 和 created 有複合索引。工作階段是隨機 UUID 能力憑證，未建立使用者目錄或到期機制。請使用合成資料。範例會保留原始回應，正式環境要增加登入、授權、遮罩與保留期限。
+
+## 選用真實模型
+
+Docker 預設可離線驗證。要啟用 Microsoft Agent Framework 與 OpenAI，在專案根目錄未納管的 .env 設定 OPENAI_API_KEY 和選用的 MODEL（預設 gpt-4.1-mini），重新執行 docker compose up -d。切換到 OpenAI 即時生成後按下按鈕會產生供應商費用。整段模型請求期限為 80 秒，API 若失敗會回傳錯誤，不以假資料替代。請勿將此本機端點開放到外網。
+
+## 驗證重點
+
+[xUnit](tests/RosterTests.cs) 檢查格式、未知欄位、四種業務錯誤、提早停止、回饋、重試上限及讀取隔離。HTTP 測試驗證 PostgreSQL 歷史和拒絕結果。CI 不使用真實金鑰，無法驗證供應商可用性或模型品質。
+
+## 測試、部署與排查
+
+```sh
+sh check.sh
+docker compose ps
+docker compose logs --tail 50 api
+docker compose down
+```
+
+[check.sh](check.sh) 建置容器，建置前端時執行 [Vitest](web/src/model.test.ts)、vue-tsc 和 Vite，接著執行後端測試及 [HTTP 整合測試](smoke.mjs)。成功時最後輸出 PASS。Docker 可能重用已通過測試的建置快取，可用 docker compose build --no-cache web 強制重跑。測試使用新的示範工作階段，不清空資料庫。停止服務會保留 volume。
+
+若出現 502，先看 api 和 db 日誌，確認資料庫初始化完成。若工作階段失效，按右上角重設。更新前端或後端後請重建容器。修改範例規則時，同步修改兩套實作與相對應的測試。
+
+[GitHub Actions](.github/workflows/verify.yml) 在 PR 和 main 執行檢查，通過後僅從 main 以 Vite demo 模式建置並發布 web/dist。自行 fork 時請在 Settings → Pages 將來源選為 GitHub Actions。部署不會上傳資料庫、後端環境變數或容器。

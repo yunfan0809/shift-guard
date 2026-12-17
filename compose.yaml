@@ -1,0 +1,28 @@
+services:
+  smoke:
+    image: node:22-alpine
+    profiles: ["test"]
+    volumes: ["./smoke.mjs:/smoke.mjs:ro"]
+    command: node /smoke.mjs
+  web:
+    build: ./web
+    ports: ["127.0.0.1:8812:80"]
+    depends_on: [api]
+  api:
+    build: .
+    environment:
+      ConnectionStrings__Db: Host=db;Database=lab;Username=lab;Password=demo
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      MODEL: ${MODEL:-gpt-4.1-mini}
+    depends_on:
+      db: {condition: service_healthy}
+  db:
+    image: postgres:17-alpine
+    environment: {POSTGRES_USER: lab, POSTGRES_PASSWORD: demo, POSTGRES_DB: lab}
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "lab"]
+      interval: 3s
+      retries: 25
+    volumes: ["data:/var/lib/postgresql/data"]
+volumes:
+  data:

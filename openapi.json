@@ -1,0 +1,358 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "shift-guard",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8812/api"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  },
+  "paths": {
+    "/session": {
+      "post": {
+        "summary": "建立示範工作階段",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "token": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "token"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/config": {
+      "get": {
+        "summary": "模型啟用狀態",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "live": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "live"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reviews": {
+      "get": {
+        "summary": "最近十筆結果",
+        "parameters": [],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "mode": {
+                        "type": "string",
+                        "enum": [
+                          "repair",
+                          "repeat",
+                          "live"
+                        ]
+                      },
+                      "result": {
+                        "type": "object",
+                        "properties": {
+                          "schedule": {
+                            "oneOf": [
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "day": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 2
+                                    },
+                                    "shift": {
+                                      "type": "string",
+                                      "enum": [
+                                        "AM",
+                                        "PM"
+                                      ]
+                                    },
+                                    "staff": {
+                                      "type": "string",
+                                      "enum": [
+                                        "Aya",
+                                        "Bo",
+                                        "Kai"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "day",
+                                    "shift",
+                                    "staff"
+                                  ]
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "trace": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "number": {
+                                  "type": "integer"
+                                },
+                                "raw": {
+                                  "type": "string"
+                                },
+                                "errors": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "number",
+                                "raw",
+                                "errors"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "schedule",
+                          "trace"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "mode",
+                      "result"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "憑證或簽章無效"
+          }
+        }
+      },
+      "post": {
+        "summary": "驗證候選班表",
+        "parameters": [],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "result": {
+                      "type": "object",
+                      "properties": {
+                        "schedule": {
+                          "oneOf": [
+                            {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "day": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 2
+                                  },
+                                  "shift": {
+                                    "type": "string",
+                                    "enum": [
+                                      "AM",
+                                      "PM"
+                                    ]
+                                  },
+                                  "staff": {
+                                    "type": "string",
+                                    "enum": [
+                                      "Aya",
+                                      "Bo",
+                                      "Kai"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "day",
+                                  "shift",
+                                  "staff"
+                                ]
+                              }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "trace": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "number": {
+                                "type": "integer"
+                              },
+                              "raw": {
+                                "type": "string"
+                              },
+                              "errors": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "required": [
+                              "number",
+                              "raw",
+                              "errors"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "schedule",
+                        "trace"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "result"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "格式不符"
+          },
+          "502": {
+            "description": "模型錯誤"
+          },
+          "503": {
+            "description": "模型未啟用"
+          },
+          "401": {
+            "description": "憑證或簽章無效"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "mode": {
+                        "type": "string",
+                        "enum": [
+                          "repair",
+                          "repeat"
+                        ]
+                      },
+                      "raw": {
+                        "type": "string",
+                        "maxLength": 4096
+                      }
+                    },
+                    "required": [
+                      "mode",
+                      "raw"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "mode": {
+                        "type": "string",
+                        "enum": [
+                          "live"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "mode"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
