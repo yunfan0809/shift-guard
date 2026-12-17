@@ -38,7 +38,7 @@ Nginx 只綁定本機 8812，將 /api 轉送到 api:8080。先 POST /api/session
 | API | 契約 |
 |---|---|
 | GET /api/config | 回傳 live 是否可選，不回傳金鑰 |
-| POST /api/reviews | 回傳 id 和 result，內含 schedule、trace。欄位錯誤 400，模型失敗 502，缺金鑰 503 |
+| POST /api/reviews | 回傳 id、mode 和 result，內含 schedule、trace。欄位錯誤 400，模型失敗 502，缺金鑰 503 |
 | GET /api/reviews | 依建立時間倒序列出工作階段最近 10 筆結果 |
 
 ```json

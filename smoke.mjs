@@ -22,6 +22,7 @@ for(let i=0;;i++){
  try{await session();break}catch(e){if(i>=12)throw e;await sleep(1000)}
 }
 const repaired=await call('reviews',{mode:'repair',raw:'[]'})
+assert.equal(repaired.mode,"repair")
 assert.equal(repaired.result.trace.length,3)
 assert.equal(repaired.result.schedule.length,4)
 const rejected=await call('reviews',{mode:'repeat',raw:'{'})

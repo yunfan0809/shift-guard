@@ -39,7 +39,7 @@ reviews.MapPost("",async (ReviewInput input,HttpContext ctx,IConfiguration confi
     cmd.Parameters.AddWithValue(input.mode);
     cmd.Parameters.AddWithValue(JsonSerializer.Serialize(result));
     await cmd.ExecuteNonQueryAsync(ct);
-    return Results.Ok(new {id,result});
+    return Results.Ok(new { id, input.mode, result });
 });
 reviews.MapGet("",async (HttpContext ctx)=>{
     await using var cmd=db.CreateCommand("SELECT id,mode,result FROM reviews WHERE owner=$1 ORDER BY created DESC LIMIT 10");

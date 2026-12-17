@@ -211,6 +211,14 @@
                     "id": {
                       "type": "string"
                     },
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "repair",
+                        "repeat",
+                        "live"
+                      ]
+                    },
                     "result": {
                       "type": "object",
                       "properties": {
@@ -288,6 +296,7 @@
                   },
                   "required": [
                     "id",
+                    "mode",
                     "result"
                   ]
                 }
