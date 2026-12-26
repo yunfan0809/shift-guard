@@ -4,8 +4,24 @@ using Microsoft.Agents.AI;
 using OpenAI;
 using System.Text.Json;
 
+public static class AgentSpec
+{
+    public static readonly string Instructions = Load();
+    private static string Load()
+    {
+        using var stream = typeof(AgentSpec).Assembly.GetManifestResourceStream("AI_SPEC.md")!;
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    }
+
+    public static string DemoPrompt(string[] feedback) =>
+        "Full demo roster. Shift ids use day-shift. " +
+        JsonSerializer.Serialize(new { plan = Roster.Demo, feedback });
+}
+
 public interface IRosterGenerator
 {
+    Task<string> ChooseAsync(string prompt, CancellationToken ct);
     Task<string> GenerateAsync(string[] feedback, CancellationToken ct);
 }
 
@@ -14,12 +30,14 @@ public sealed class ModelGenerator(IConfiguration config) : IRosterGenerator
     private readonly ChatClientAgent agent = new(
         new OpenAIClient(config["OPENAI_API_KEY"]!)
             .GetChatClient(config["MODEL"] ?? "gpt-4.1-mini").AsIChatClient(),
-        instructions: "Only output a raw JSON array of day (integer 1 or 2), shift (AM or PM), staff (Aya, Bo, Kai). Cover each day and shift once, one shift per person per day. No PM followed by AM. Bo unavailable day 2 AM.");
+        instructions: AgentSpec.Instructions);
 
-    public async Task<string> GenerateAsync(string[] feedback, CancellationToken ct)
+    public Task<string> GenerateAsync(string[] feedback, CancellationToken ct) =>
+        ChooseAsync(AgentSpec.DemoPrompt(feedback), ct);
+
+    public async Task<string> ChooseAsync(string prompt, CancellationToken ct)
     {
-        var answer = await agent.RunAsync("Generate roster. Correct these violations: " +
-            string.Join(", ", feedback), cancellationToken: ct);
+        var answer = await agent.RunAsync(prompt, cancellationToken: ct);
         return answer.Text;
     }
 }

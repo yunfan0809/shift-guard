@@ -6,6 +6,11 @@ public sealed class ReviewRepository(NpgsqlDataSource db)
     public async Task InitializeAsync()
     {
         await using var cmd = db.CreateCommand("""
+            CREATE TABLE IF NOT EXISTS proposals(
+                id uuid PRIMARY KEY, owner uuid NOT NULL, created timestamptz DEFAULT now(),
+                original jsonb NOT NULL, decision jsonb
+            );
+            CREATE INDEX IF NOT EXISTS proposal_owner ON proposals(owner,created DESC);
             CREATE TABLE IF NOT EXISTS reviews(
                 id uuid PRIMARY KEY, owner uuid NOT NULL, created timestamptz DEFAULT now(),
                 mode text NOT NULL, result jsonb NOT NULL

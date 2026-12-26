@@ -13,6 +13,9 @@ builder.Services.AddSingleton<ScheduleValidator>();
 builder.Services.AddSingleton<Roster>();
 builder.Services.AddScoped<IRosterGenerator, ModelGenerator>();
 
+builder.Services.AddSingleton<ReplacementService>();
+builder.Services.AddSingleton<ProposalStore>();
+builder.Services.AddSingleton(new SemaphoreSlim(1, 1));
 var app = builder.Build();
 var tokens = app.Services.GetRequiredService<IDataProtectionProvider>()
     .CreateProtector("ShiftGuard.Session.v1").ToTimeLimitedDataProtector();
@@ -41,6 +44,7 @@ reviews.AddEndpointFilter(async (context, next) =>
     return await next(context);
 });
 
+reviews.MapReplacements();
 reviews.MapPost("/validate", (Plan plan, ScheduleValidator validator) => validator.Validate(plan));
 reviews.MapGet("", (HttpContext ctx, ReviewRepository repo, CancellationToken ct) =>
     repo.HistoryAsync((Guid)ctx.Items["owner"]!, ct));
@@ -56,6 +60,8 @@ reviews.MapPost("", async Task<IResult> (ReviewInput input, HttpContext ctx, Ros
     if (input.mode == "live")
     {
         if (!Enabled(config)) return Results.Problem(statusCode: 503, detail: "尚未啟用線上模型");
+        using var permit = await ModelPermit.TakeAsync(ctx);
+        if (permit is null) return Results.StatusCode(429);
         var generator = ctx.RequestServices.GetRequiredService<IRosterGenerator>();
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
         deadline.CancelAfter(TimeSpan.FromSeconds(80));

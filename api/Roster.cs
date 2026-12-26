@@ -16,7 +16,7 @@ public sealed class Roster(ScheduleValidator validator)
         return new($"{day}-{name}", start, start.AddHours(8), 1, []);
     }
 
-    private static readonly Plan Demo = new(["Aya", "Bo", "Kai"],
+    internal static readonly Plan Demo = new(["Aya", "Bo", "Kai"],
         [DemoShift(1, "AM", 8), DemoShift(1, "PM", 16),
          DemoShift(2, "AM", 8), DemoShift(2, "PM", 16)],
         [], [new("2-AM", "Bo")], 660);

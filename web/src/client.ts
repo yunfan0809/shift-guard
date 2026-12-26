@@ -24,6 +24,8 @@ export async function api<T>(path: string, body?: unknown): Promise<T> {
     token = null;
     throw Error("工作階段已失效，請重新操作以建立新階段");
   }
+  if (res.status === 409) throw Error("這份提案已審查，請重新整理");
+  if (res.status === 429) throw Error("模型忙碌中，請稍後再試");
   const data = await res.json();
   if (!res.ok) throw Error(data.message || data.detail || "請檢查輸入格式");
   return data;
