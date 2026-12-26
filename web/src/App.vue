@@ -2,7 +2,9 @@
 import { ref, onMounted } from "vue";
 import { api, demo, pending, task } from "./client";
 import { valid, conflict, review, type Run } from "./model";
+import ProposalPanel from "./ProposalPanel.vue";
 import Frame from "./Frame.vue";
+const ready = ref(demo);
 const mode = ref("repair"),
   raw = ref(conflict),
   live = ref(false),
@@ -14,6 +16,7 @@ onMounted(() => {
       live.value = (await api<{ live: boolean }>("config")).live;
       history.value = await api("reviews");
       current.value = history.value[0];
+      ready.value = true;
     });
 });
 function run() {
@@ -124,6 +127,6 @@ function run() {
           </button>
         </div>
       </aside>
-    </main></Frame
+    </main><ProposalPanel v-if="ready" :live="live" /></Frame
   >
 </template>

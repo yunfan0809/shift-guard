@@ -73,3 +73,23 @@ assert.equal(invalid.valid,false)
 assert.ok(invalid.errors.some(e=>e.code==='DUPLICATE'))
 assert.equal((await call('reviews')).length,0)
 console.log('PASS: dynamic validation without persisting employee data')
+
+const request = {plan:{...plan,employees:['E1','E2','E3'],
+ assignments:[{shiftId:'A',employeeId:'E1'},{shiftId:'A',employeeId:'E2'}],
+ leave:[{shiftId:'A',employeeId:'E1'}]}, row:0,preferences:{E3:1},mode:'offline'}
+const proposal=await call('reviews/proposals',request)
+assert.equal(proposal.original.recommended,'E3')
+const route='reviews/proposals/'+proposal.id+'/decision'
+await call(route,{employeeId:'E2',reason:'busy'},422)
+const decisions=await Promise.all([1,2].map(i=>fetch('http://web/api/'+route,{
+ method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
+ body:JSON.stringify({employeeId:'E3',reason:'confirmed '+i})
+})))
+assert.deepEqual(decisions.map(r=>r.status).sort(),[200,409])
+const [saved]=await call('reviews/proposals')
+assert.equal(saved.decision.after,1)
+assert.equal(saved.original.input.plan.assignments[0].employeeId,'E1')
+await session()
+assert.deepEqual(await call('reviews/proposals'),[])
+await call(route,{employeeId:'E3',reason:'other'},404)
+console.log('PASS: proposal snapshot, concurrent decision and owner isolation')
