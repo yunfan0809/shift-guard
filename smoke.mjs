@@ -31,3 +31,45 @@ assert.equal((await call('reviews')).length,2)
 await session()
 assert.deepEqual(await call('reviews'),[])
 console.log('PASS: validation, retry, manual fallback, PostgreSQL isolation')
+
+const plan = {
+  "employees": [
+    "E1",
+    "E2"
+  ],
+  "shifts": [
+    {
+      "id": "A",
+      "start": "2026-12-31T16:00:00",
+      "end": "2027-01-01T01:00:00",
+      "required": 2,
+      "breaks": [
+        {
+          "start": "2026-12-31T20:00:00",
+          "end": "2026-12-31T21:00:00"
+        }
+      ]
+    }
+  ],
+  "assignments": [
+    {
+      "shiftId": "A",
+      "employeeId": "E1"
+    },
+    {
+      "shiftId": "A",
+      "employeeId": "E2"
+    }
+  ],
+  "leave": [],
+  "minimumRestMinutes": 660
+}
+const valid = await call('reviews/validate',plan)
+assert.equal(valid.valid,true)
+assert.equal(valid.workMinutes.A,480)
+plan.assignments[1].employeeId = 'E1'
+const invalid = await call('reviews/validate',plan)
+assert.equal(invalid.valid,false)
+assert.ok(invalid.errors.some(e=>e.code==='DUPLICATE'))
+assert.equal((await call('reviews')).length,0)
+console.log('PASS: dynamic validation without persisting employee data')

@@ -10,6 +10,32 @@
 2. 改為重送相同內容，保留衝突案例，三次失敗後結果為空，畫面提示人工覆核。
 3. 載入合規案例再驗證，第一輪即停止。按「回看」比較三筆結果。
 
+## C# 後端架構
+
+實線表示現有呼叫或資料流，虛線表示後續規劃。線上展示只執行瀏覽器模擬器。
+
+```mermaid
+flowchart TD
+    API["ASP.NET Core API"] --> Review["班表審核 /reviews"]
+    API --> Plan["動態班表 /reviews/validate"]
+    Review --> Replay["離線回放"]
+    Review --> Gen["IRosterGenerator"]
+    Gen --> Agent["OpenAI Agent"]
+    Gen -.-> Local["本機模型"]
+    Agent --> Roster["Roster 解析與重試"]
+    Replay --> Roster
+    Roster --> Validator["ScheduleValidator"]
+    Plan --> Validator
+    Validator --> Setup["班次、休息與名單預檢"]
+    Setup --> Index["人數、重複與請假檢查"]
+    Index --> Rules["每日班數與跨班休息"]
+    Roster --> Repo["ReviewRepository"]
+    Repo --> DB["PostgreSQL"]
+    Roster -.-> Metrics["模型品質與成本評估"]
+```
+
+[驗證器](api/Scheduling.cs) 先檢查班次設定，再依班次建立員工集合。新增失敗代表同一人重複排入同一班。接著依員工排序，以上一段工作最晚的結束時間計算間隔，避免巢狀班次掩蓋衝突。[測試案例](tests/SchedulingTests.cs) 涵蓋跨年、跨夜休息和重疊班次。
+
 ## 兩種執行方式
 
 公開展示由 [TypeScript 模擬器](web/src/model.ts) 在瀏覽器計算，重新整理會清空。Docker 版使用相同的 [Vue 介面](web/src/App.vue)，透過 HTTP 連到獨立 API，資料存於本機 Docker volume。兩種版本均使用虛構範例。
@@ -29,16 +55,16 @@ flowchart LR
   API -. optional .-> OpenAI
 ```
 
-Nginx 只綁定本機 8812，將 /api 轉送到 api:8080。先 POST /api/session 取得 token，再帶 Authorization: Bearer <token> 及 Accept: application/json。隨機 UUID 僅作示範工作階段識別。重設會建立新工作階段，原有資料仍保留在資料庫。示範帳號及預設密碼只適用本機，請勿對外發布 Compose 服務。
+Nginx 只綁定本機 8812，將 /api 轉送到 api:8080。先 POST /api/session 取得 token，再帶 Authorization: Bearer <token> 及 Accept: application/json。後端簽發的示範憑證有效四小時，舊版 UUID 已失效。重設會建立新工作階段，原有資料仍保留在資料庫。示範帳號及預設密碼只適用本機，請勿對外發布 Compose 服務。
 
 ## 驗證管線
 
-[Roster.cs](api/Roster.cs) 將產生器以委派注入 Review。每輪先解析 JSON 並拒絕未知欄位，再檢查 4 筆資料、員工白名單、日期班別組合、同日分配、請假及晚班後接早班。第 1、2 天各有 AM、PM，員工為 Aya、Bo、Kai，Bo 在第 2 天 AM 請假。錯誤陣列會傳給下一輪，最多三輪。失敗時 schedule 為 null，前端僅提示覆核，沒有自動發布或人工簽核流程。
+[Roster.cs](api/Roster.cs) 將產生器以委派注入 ReviewAsync。每輪先解析 JSON 並拒絕未知欄位，再檢查 4 筆資料、員工白名單、日期班別組合、同日分配、請假及晚班後接早班。第 1、2 天各有 AM、PM，員工為 Aya、Bo、Kai，Bo 在第 2 天 AM 請假。錯誤陣列會傳給下一輪，最多三輪。失敗時 schedule 為 null，前端僅提示覆核，沒有自動發布或人工簽核流程。
 
 | API | 契約 |
 |---|---|
 | GET /api/config | 回傳 live 是否可選，不回傳金鑰 |
-| POST /api/reviews | 回傳 id、mode 和 result，內含 schedule、trace。欄位錯誤 400，模型失敗 502，缺金鑰 503 |
+| POST /api/reviews | 回傳 id、mode 和 result，內含 schedule、trace。欄位錯誤 400，模型失敗 502，缺金鑰 503，逾時 504 |
 | GET /api/reviews | 依建立時間倒序列出工作階段最近 10 筆結果 |
 
 ```json
@@ -47,7 +73,48 @@ Nginx 只綁定本機 8812，將 /api 轉送到 api:8080。先 POST /api/session
 
 repair 先驗證 raw，失敗後依序重播破損 JSON 與固定合規範例。repeat 重送原文，raw 最多 4096 字元。live 只傳固定規格與驗證回饋，不傳使用者編輯的草稿。回應 trace 中的每一步有 number、raw 和 errors。
 
-[API](api/Program.cs) 透過 Npgsql 以參數化 SQL 寫入 PostgreSQL。reviews 以 UUID 作主鍵，記錄 owner、created、mode、result JSONB；owner 和 created 有複合索引。工作階段是隨機 UUID 能力憑證，未建立使用者目錄或到期機制。請使用合成資料。範例會保留原始回應，正式環境要增加登入、授權、遮罩與保留期限。
+[ReviewRepository](api/ReviewRepository.cs) 透過 Npgsql 以參數化 SQL 寫入 PostgreSQL。reviews 以 UUID 作主鍵，記錄 owner、created、mode、result JSONB；owner 和 created 有複合索引。示範憑證沒有帳號綁定或個別撤銷功能，容器重建後可能需要重設。請使用合成資料。範例會保留原始回應，正式環境要增加登入、授權、遮罩與保留期限。
+
+## 驗證自訂班表
+
+在 Docker 版以同一個 Bearer 憑證呼叫 `POST /api/reviews/validate`。此端點只驗證傳入資料，不呼叫模型、不寫入歷史。下例兩名員工跨年值班，扣除休息後每人工作 480 分鐘。把第二筆 E2 改成 E1，可同時看到 DUPLICATE 與 COVERAGE。
+
+```json
+{
+  "employees": [
+    "E1",
+    "E2"
+  ],
+  "shifts": [
+    {
+      "id": "A",
+      "start": "2026-12-31T16:00:00",
+      "end": "2027-01-01T01:00:00",
+      "required": 2,
+      "breaks": [
+        {
+          "start": "2026-12-31T20:00:00",
+          "end": "2026-12-31T21:00:00"
+        }
+      ]
+    }
+  ],
+  "assignments": [
+    {
+      "shiftId": "A",
+      "employeeId": "E1"
+    },
+    {
+      "shiftId": "A",
+      "employeeId": "E2"
+    }
+  ],
+  "leave": [],
+  "minimumRestMinutes": 660
+}
+```
+
+每個班次實例有唯一 ID。起訖時間使用同一地區的本地日期時間，跨日要寫出隔天日期。每日一班依開始日判斷，required 為確切人數，leave 指定整班請假。請一併傳入邊界前後相關班次，系統不會自動讀取上月資料。設定錯誤時不回傳工時計算。HTTP 200 仍須檢查 valid，errors 提供錯誤碼與相關 ID。此範例不涵蓋完整勞動法規。
 
 ## 選用真實模型
 

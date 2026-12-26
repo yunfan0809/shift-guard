@@ -306,14 +306,17 @@
           "400": {
             "description": "格式不符"
           },
+          "401": {
+            "description": "憑證或簽章無效"
+          },
           "502": {
             "description": "模型錯誤"
           },
           "503": {
             "description": "模型未啟用"
           },
-          "401": {
-            "description": "憑證或簽章無效"
+          "504": {
+            "description": "模型逾時"
           }
         },
         "requestBody": {
@@ -359,6 +362,222 @@
                 ]
               }
             }
+          }
+        }
+      }
+    },
+    "/reviews/validate": {
+      "post": {
+        "summary": "只驗證動態班表，不儲存、不呼叫模型。時間使用同一地區的本地日期時間，不含時區。",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "employees": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "shifts": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "start": {
+                          "type": "string"
+                        },
+                        "end": {
+                          "type": "string"
+                        },
+                        "required": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "breaks": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "start": {
+                                "type": "string"
+                              },
+                              "end": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "start",
+                              "end"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "start",
+                        "end",
+                        "required",
+                        "breaks"
+                      ]
+                    }
+                  },
+                  "assignments": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "shiftId": {
+                          "type": "string"
+                        },
+                        "employeeId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "shiftId",
+                        "employeeId"
+                      ]
+                    }
+                  },
+                  "leave": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "shiftId": {
+                          "type": "string"
+                        },
+                        "employeeId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "shiftId",
+                        "employeeId"
+                      ]
+                    }
+                  },
+                  "minimumRestMinutes": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "employees",
+                  "shifts",
+                  "assignments",
+                  "leave",
+                  "minimumRestMinutes"
+                ],
+                "example": {
+                  "employees": [
+                    "E1",
+                    "E2"
+                  ],
+                  "shifts": [
+                    {
+                      "id": "A",
+                      "start": "2026-12-31T16:00:00",
+                      "end": "2027-01-01T01:00:00",
+                      "required": 2,
+                      "breaks": [
+                        {
+                          "start": "2026-12-31T20:00:00",
+                          "end": "2026-12-31T21:00:00"
+                        }
+                      ]
+                    }
+                  ],
+                  "assignments": [
+                    {
+                      "shiftId": "A",
+                      "employeeId": "E1"
+                    },
+                    {
+                      "shiftId": "A",
+                      "employeeId": "E2"
+                    }
+                  ],
+                  "leave": [],
+                  "minimumRestMinutes": 660
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "檢查 valid 與 errors",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "valid": {
+                      "type": "boolean"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string"
+                          },
+                          "source": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          },
+                          "shiftId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "employeeId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "workMinutes": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "number"
+                      }
+                    }
+                  },
+                  "required": [
+                    "valid",
+                    "errors",
+                    "workMinutes"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "無法解析輸入"
+          },
+          "401": {
+            "description": "憑證無效或到期"
           }
         }
       }
