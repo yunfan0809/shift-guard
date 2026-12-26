@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Monthly from "./Monthly.vue";
 import { ref, onMounted } from "vue";
 import { api, demo, pending, task } from "./client";
 import { valid, conflict, review, type Run } from "./model";
@@ -40,7 +41,8 @@ function run() {
 </script>
 <template>
   <Frame
-    ><main>
+    ><Monthly />
+    <main>
       <section>
         <small>01　MODEL INPUT</small>
         <h2>輸入候選班表</h2>
@@ -122,30 +124,46 @@ function run() {
           先執行預設案例，再把回應策略改為「重送相同內容」，觀察人工覆核的觸發條件。
         </p>
         <h3>最近 10 筆</h3>
-        <div v-for="r in history" :key="r.id" class="line" :class="{ selectedRow: current?.id === r.id }">
-          <code>{{ r.id.slice(0, 8) }}</code
-          >{{ r.result.schedule ? "通過" : "待覆核" }} ·
-          {{ r.result.trace.length }} 輪<button
+        <div
+          v-for="r in history"
+          :key="r.id"
+          class="line"
+          :class="{ selectedRow: current?.id === r.id }"
+        >
+          <code>{{ r.id.slice(0, 8) }}</code>{{
+            r.result.schedule ? "通過" : "待覆核"
+          }}
+          · {{ r.result.trace.length }} 輪<button
             class="quiet"
-            aria-haspopup="dialog" @click="inspect(r)"
+            aria-haspopup="dialog"
+            @click="inspect(r)"
           >
             回看
           </button>
         </div>
         <dialog ref="historyDialog" aria-labelledby="run-heading">
           <div class="line">
-            <h2 id="run-heading">驗證紀錄 · {{current?.id.slice(0,8)}}</h2>
-            <button class="quiet" autofocus @click="historyDialog?.close()">關閉</button>
+            <h2 id="run-heading">驗證紀錄 · {{ current?.id.slice(0, 8) }}</h2>
+            <button class="quiet" autofocus @click="historyDialog?.close()">
+              關閉
+            </button>
           </div>
           <template v-if="current">
-            <p>{{current.mode}} · 共 {{current.result.trace.length}} 輪 · {{current.result.schedule ? "班表可採用" : "轉人工覆核"}}</p>
+            <p>
+              {{ current.mode }} · 共 {{ current.result.trace.length }} 輪 ·
+              {{ current.result.schedule ? "班表可採用" : "轉人工覆核" }}
+            </p>
             <div v-for="step in current.result.trace" :key="step.number">
-              <h3>第 {{step.number}} 輪 · {{step.errors.join("、") || "檢查通過"}}</h3>
-              <pre>{{step.raw}}</pre>
+              <h3>
+                第 {{ step.number }} 輪 ·
+                {{ step.errors.join("、") || "檢查通過" }}
+              </h3>
+              <pre>{{ step.raw }}</pre>
             </div>
           </template>
         </dialog>
       </aside>
-    </main><ProposalPanel v-if="ready" :live="live" /></Frame
-  >
+    </main>
+    <ProposalPanel v-if="ready" :live="live"
+  /></Frame>
 </template>

@@ -45,6 +45,7 @@ reviews.AddEndpointFilter(async (context, next) =>
 });
 
 reviews.MapReplacements();
+await reviews.MapMonthly(app.Services.GetRequiredService<NpgsqlDataSource>());
 reviews.MapPost("/validate", (Plan plan, ScheduleValidator validator) => validator.Validate(plan));
 reviews.MapGet("", (HttpContext ctx, ReviewRepository repo, CancellationToken ct) =>
     repo.HistoryAsync((Guid)ctx.Items["owner"]!, ct));
