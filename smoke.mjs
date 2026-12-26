@@ -93,3 +93,21 @@ await session()
 assert.deepEqual(await call('reviews/proposals'),[])
 await call(route,{employeeId:'E3',reason:'other'},404)
 console.log('PASS: proposal snapshot, concurrent decision and owner isolation')
+
+const monthPath='reviews/months/2028-02'
+const days=Array.from({length:29},(_,i)=>String(i+1))
+const grid=[['SG1/2028-02/V0',...days],['E1',...days.map(()=>'AM')],['E2',...days.map(()=>'PM')],['E3',...days.map(()=>'')]]
+const batch={rows:grid,version:0}
+grid[1][1]=''
+await call(monthPath,batch,422)
+assert.equal((await call(monthPath)).version,0)
+grid[1][1]='AM'
+await call(monthPath,batch)
+await call(monthPath,batch,409)
+const monthly=await call(monthPath)
+assert.equal(monthly.version,1)
+assert.equal(monthly.plan.assignments.length,58)
+assert.equal(monthly.plan.shifts[0].breaks.length,1)
+await session()
+assert.equal((await call(monthPath)).version,0)
+console.log('PASS: monthly import validation, revision and isolation')
