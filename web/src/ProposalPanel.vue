@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
-import { api, demo, pending, task } from "./client";
+import { api, error, demo, pending, task } from "./client";
 defineProps<{ live: boolean }>();
 type Candidate = { employeeId:string; preference:number; assignedMinutes:number };
 type Item = {
@@ -11,10 +11,24 @@ type Item = {
 const items = ref<Item[]>([]), active = ref<Item>(), choice = ref(""), reason = ref("");
 const preferences = ref<Record<string, number>>({ E2:1, E3:0 });
 const path = "reviews/proposals";
+const reviewDialog = ref<HTMLDialogElement>();
+const opened = ref(false);
+const drafts = new Map<string, {choice:string; reason:string}>();
+function inspect(item:Item) {
+  select(item);
+  opened.value = true;
+  reviewDialog.value?.showModal();
+  if (reviewDialog.value) reviewDialog.value.scrollTop = 0;
+}
 function select(item:Item) {
+  if (active.value && !active.value.decision)
+    drafts.set(active.value.id, {choice:choice.value, reason:reason.value});
+  if (item.decision) drafts.delete(item.id);
+  for (const id of drafts.keys()) if (!items.value.some(x=>x.id===id)) drafts.delete(id);
+  const draft = drafts.get(item.id);
   active.value = item;
-  choice.value = item.original.recommended;
-  reason.value = "";
+  choice.value = draft?.choice ?? item.original.recommended;
+  reason.value = draft?.reason ?? "";
 }
 onMounted(async () => {
   if (demo) return;
@@ -69,7 +83,19 @@ function decide() {
     <aside>
       <small>04　HUMAN REVIEW</small>
       <h2>審查與改選</h2>
+      <dialog id="proposal-detail" ref="reviewDialog" aria-labelledby="proposal-heading" @close="opened=false">
+        <div class="line">
+          <h2 id="proposal-heading">{{active?.decision ? '已審提案' : '待審提案'}} · {{active?.id.slice(0,6)}}</h2>
+          <button class="quiet" autofocus @click="reviewDialog?.close()">關閉</button>
+        </div>
+        <p v-if="error" role="alert">{{error}}</p>
+        <div v-for="c in active?.original.candidates" :key="c.employeeId" class="line">
+          <b>{{c.employeeId}}</b> 偏好 {{c.preference}} · 已排 {{c.assignedMinutes}} 分鐘
+        </div>
+      </dialog>
       <template v-if="active">
+        <Teleport to="#proposal-detail" :disabled="!opened">
+        <div class="proposal-body">
         <p v-if="active.original.input">原班次 {{active.original.input.plan.assignments[active.original.input.row].shiftId}} · 原人員 {{active.original.input.plan.assignments[active.original.input.row].employeeId}}</p>
         <p>{{active.original.model}} 建議 {{active.original.recommended}} · 模型呼叫 {{active.original.attempts}} 次 · {{active.original.elapsedMs}} ms</p>
         <p v-if="active.decision">確認 {{active.decision.employeeId}} · 偏好分數 {{active.decision.before}} → {{active.decision.after}}<br>{{active.decision.reason}}</p>
@@ -80,7 +106,10 @@ function decide() {
           <label>審查原因<input v-model="reason" maxlength="200" placeholder="請勿填寫個資"></label>
           <button :disabled="pending || !reason.trim()" @click="decide">記錄決定</button>
         </template>
-        <div class="controls"><button v-for="x in items" :key="x.id" class="quiet" :disabled="pending" @click="select(x)">{{x.id.slice(0,6)}} · {{x.decision?'已審':'待審'}}</button></div>
+        </div>
+        </Teleport>
+        <h3>提案紀錄</h3>
+        <div class="controls"><button v-for="x in items" :key="x.id" class="quiet" :disabled="pending" aria-haspopup="dialog" :class="{ selectedRow: x.id===active.id }" @click="inspect(x)">{{x.id.slice(0,6)}} · {{x.decision?'已審':'待審'}}</button></div>
       </template>
       <p v-else>先產生提案，再比較原始建議與人工決定。</p>
     </aside>

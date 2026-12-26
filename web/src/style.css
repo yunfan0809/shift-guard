@@ -217,3 +217,18 @@ meter {
     gap: 6px;
   }
 }
+
+dialog {
+  width: min(560px, 92vw);
+  max-height: 82vh;
+  border: 0;
+  border-radius: 16px;
+  color: inherit;
+  padding: 22px;
+  box-shadow: 0 16px 64px #15254b35;
+}
+dialog::backdrop { background: #13183388; }
+dialog h2 { margin: 0; font-size: 20px; }
+dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 12px; background: #f5f6fa; border-radius: 8px; }
+dialog h3, .proposal-body { overflow-wrap: anywhere; }
+.line.selectedRow, button.selectedRow { background: #efefff; box-shadow: inset 3px 0 var(--accent); padding-left: 10px; }
