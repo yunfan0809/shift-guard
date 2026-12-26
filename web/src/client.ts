@@ -19,6 +19,11 @@ export async function api<T>(path: string, body?: unknown): Promise<T> {
     },
     body: JSON.stringify(body),
   });
+  if (res.status === 401) {
+    sessionStorage.removeItem("session-shift-guard");
+    token = null;
+    throw Error("工作階段已失效，請重新操作以建立新階段");
+  }
   const data = await res.json();
   if (!res.ok) throw Error(data.message || data.detail || "請檢查輸入格式");
   return data;
